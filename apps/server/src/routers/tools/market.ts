@@ -24,6 +24,7 @@ import { listSkillToolsWithLiveFallback } from '@/server/services/market/listSki
 import {
   contentBlocksToString,
   processContentBlocks,
+  toMcpResultState,
 } from '@/server/services/mcp/contentProcessor';
 import { createSandboxService, resolveSandboxSessionConfig } from '@/server/services/sandbox';
 import { isSandboxAuthError } from '@/server/services/sandbox/errors';
@@ -208,6 +209,7 @@ const createTopicSandboxService = async (ctx: SandboxRouteContext, topicId: stri
   // These routes are the client-side executor's way into the sandbox — the one
   // a conversation uses when its tool calls are not dispatched server-side.
   const sandbox = await resolveSandboxSessionConfig({
+    forExecution: true,
     // Direct client call, so the caller is always acting as themselves.
     isShareVisitorRun: false,
     serverDB: ctx.serverDB,
@@ -433,7 +435,7 @@ export const marketRouter = router({
 
         // Convert content blocks to string
         const content = contentBlocksToString(newContent);
-        const state = { ...cloudResult, content: newContent };
+        const state = toMcpResultState({ ...cloudResult }, newContent);
 
         result = { content, state, success: true };
         return result;
