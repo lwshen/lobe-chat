@@ -53,7 +53,19 @@ const providerSchema = z.enum(['claude-code', 'codex', 'kimi-code']);
  */
 const poolAdminProcedure = quotaProcedure
   .use(cloudWorkspaceAuth)
-  .use(requireWorkspaceRoleWhenScoped('admin'));
+  .use(requireWorkspaceRoleWhenScoped('admin'))
+  .use(async ({ ctx, next }) => {
+    await requirePoolsEnabled(ctx);
+    return next();
+  });
+
+/** Pools are a gated feature: a scope without it gets no pool data and cannot change any. */
+const requirePoolsEnabled = async (ctx: { userId: string; workspaceId?: string | null }) => {
+  const features = await getAccountPoolFeatures(ctx.userId, ctx.workspaceId);
+  if (!features.enabled)
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Account pools are not enabled' });
+  return features;
+};
 
 const poolNameSchema = z.string().trim().min(1).max(255);
 
@@ -130,18 +142,14 @@ export const agentQuotaRouter = router({
         userId: ctx.userId,
         workspaceId: ctx.workspaceId ?? undefined,
       });
-      if (
-        snapshot?.status !== 'ok' ||
-        !snapshot.identity?.externalAccountId ||
-        !snapshot.readings?.length
-      )
+      if (snapshot?.status !== 'ok' || !snapshot.identity?.externalAccountId)
         return snapshot ?? null;
       const account = await ctx.accountModel.findByExternalId(
         'codex',
         snapshot.identity.externalAccountId,
       );
       const latest = account ? await ctx.quotaService.listLatestReadings(account.id) : [];
-      const readings = snapshot.readings.filter(
+      const readings = (snapshot.readings ?? []).filter(
         (reading) =>
           !latest.some(
             (previous) =>
@@ -150,18 +158,20 @@ export const agentQuotaRouter = router({
               previous.capturedAt >= reading.capturedAt,
           ),
       );
-      if (readings.length) {
-        const device =
-          (ctx.workspaceId
-            ? await ctx.deviceModel.findWorkspaceDeviceById(input.deviceId)
-            : undefined) ?? (await ctx.deviceModel.findByDeviceId(input.deviceId));
+      const device =
+        (ctx.workspaceId
+          ? await ctx.deviceModel.findWorkspaceDeviceById(input.deviceId)
+          : undefined) ?? (await ctx.deviceModel.findByDeviceId(input.deviceId));
+      // Ingest even when every reading is already stored (a cached sample): the
+      // sample still proves the login is on this device, which the account pool
+      // routes by, and the ingest records it.
+      if (readings.length || device)
         await ctx.quotaService.ingestSnapshot({
           deviceId: device?.id,
           identity: snapshot.identity,
           provider: 'codex',
           readings,
         });
-      }
       return snapshot;
     }),
 
@@ -500,6 +510,8 @@ export const agentQuotaRouter = router({
 
   /** The scope's pools, each with its members and the agents bound to it. */
   listPools: quotaProcedure.query(async ({ ctx }): Promise<AccountPoolListItem[]> => {
+    // A scope without pools sees none, so a stale client has nothing to show.
+    if (!(await getAccountPoolFeatures(ctx.userId, ctx.workspaceId)).enabled) return [];
     const model = poolModelOf(ctx);
     const pools = await model.list();
     const bindings = await model.listBindings(pools.map((pool) => pool.id));
@@ -517,15 +529,16 @@ export const agentQuotaRouter = router({
 
   getPoolStatus: quotaProcedure
     .input(z.object({ modelScope: z.string().optional(), poolId: z.string().uuid() }))
-    .query(async ({ ctx, input }): Promise<AccountPoolStatus> =>
-      requirePool(
+    .query(async ({ ctx, input }): Promise<AccountPoolStatus> => {
+      await requirePoolsEnabled(ctx);
+      return requirePool(
         await new AgentAccountPoolService(
           ctx.serverDB,
           ctx.userId,
           ctx.workspaceId ?? undefined,
         ).getStatus(input.poolId, { modelScope: input.modelScope }),
-      ),
-    ),
+      );
+    }),
 
   createPool: poolAdminProcedure
     .input(
@@ -585,7 +598,7 @@ export const agentQuotaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { reorder } = await getAccountPoolFeatures(ctx.userId, ctx.workspaceId);
+      const { reorder } = await requirePoolsEnabled(ctx);
       if (!reorder)
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Pool reordering is not enabled' });
       return requirePool(await poolModelOf(ctx).reorderMembers(input.poolId, input.accountIds));

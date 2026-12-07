@@ -34,9 +34,17 @@ export interface QuotaAgentAvailability {
 /**
  * Providers an account pool can hold. A pool holds accounts of exactly one
  * provider, chosen when it is created, and only agents of that heterogeneous
- * type may bind to it. The first version schedules Claude Code only.
+ * type may bind to it.
  */
-export const ACCOUNT_POOL_PROVIDERS = ['claude-code'] as const;
+export const ACCOUNT_POOL_PROVIDERS = ['claude-code', 'codex'] as const;
+
+/**
+ * Device capability (in `supportedAgentRuntimes`) of a client that checks a
+ * Codex run's routed account against its own login before spawning. A Codex
+ * pool only schedules runs onto devices that advertise it: an older client
+ * would ignore the routing and spend whichever account it is signed in to.
+ */
+export const CODEX_ACCOUNT_ROUTING_RUNTIME = 'codex-account-routing-v1';
 export type AccountPoolProvider = (typeof ACCOUNT_POOL_PROVIDERS)[number];
 
 /** The pool provider an agent of `heteroType` binds to, if that type can use a pool. */
@@ -106,6 +114,8 @@ export interface AccountPoolBindings {
 /** A pool row as the pool list returns it: members and the agents bound to it. */
 /** Account pool features rolled out per scope (personal or workspace). */
 export interface AccountPoolFeatures {
+  /** Account pools are open to this scope at all; off, the pool surfaces stay hidden. */
+  enabled: boolean;
   /** Members' priority is set by drag and drop; off, by a number per member. */
   reorder: boolean;
 }
@@ -130,7 +140,14 @@ export interface AccountPoolDevice {
  * - `offline`: it has quota, but no device signed in to it is online;
  * - `no-device`: no shared device has reported a login for it.
  */
-export type AccountPoolSkipReason = 'disabled' | 'exhausted' | 'no-device' | 'offline' | 'paused';
+export type AccountPoolSkipReason =
+  | 'disabled'
+  | 'exhausted'
+  | 'no-device'
+  | 'offline'
+  /** Signed in only on online devices whose client is too old to route the account. */
+  | 'outdated'
+  | 'paused';
 
 /** One account of a pool, with where it is signed in and how much it has left. */
 export interface AccountPoolAccountStatus {
@@ -161,7 +178,14 @@ export interface AccountPoolAccountStatus {
  * - `error`: the pool could not be read.
  */
 export type AccountPoolUnavailableReason =
-  'empty' | 'error' | 'exhausted' | 'not-found' | 'offline' | 'provider-mismatch';
+  | 'empty'
+  | 'error'
+  | 'exhausted'
+  | 'not-found'
+  | 'offline'
+  /** Every online device signed in to a runnable account runs a client too old to route it. */
+  | 'outdated'
+  | 'provider-mismatch';
 
 /** Structured context of a run refused by its account pool (`AccountPoolUnavailable`). */
 export interface AccountPoolUnavailableErrorData {

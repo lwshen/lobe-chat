@@ -5,7 +5,7 @@ import {
   isOnDemandBuiltinTool,
   onDemandBuiltinToolIds,
 } from '@lobechat/builtin-tools';
-import { getConnectorCatalog } from '@lobechat/const';
+import { CLI_CONNECTORS, getConnectorCatalog } from '@lobechat/const';
 import {
   getImplicitBuiltinSkillIds,
   legacyBuiltinSkillIds,
@@ -39,10 +39,12 @@ import LobehubSkillServerItem from '@/features/ChatInput/ActionBar/Tools/Lobehub
 import MarketAgentSkillPopoverContent from '@/features/ChatInput/ActionBar/Tools/MarketAgentSkillPopoverContent';
 import ToolItem from '@/features/ChatInput/ActionBar/Tools/ToolItem';
 import ToolItemDetailPopover from '@/features/ChatInput/ActionBar/Tools/ToolItemDetailPopover';
+import { useConnectedCliConnectors } from '@/features/ChatInput/ActionBar/Tools/useCliConnectorItems';
 import { useResourceAccess } from '@/features/ResourcePermission/useResourceAccess';
 import {
   getConnectedConnectorIds,
   getConnectorIdentifiers,
+  getOptInConnectorIds,
 } from '@/helpers/toolEngineering/connectorActivation';
 import { useFetchInstalledPlugins } from '@/hooks/useFetchInstalledPlugins';
 import { usePermission } from '@/hooks/usePermission';
@@ -156,7 +158,12 @@ const AgentTool = memo<AgentToolProps>(
 
     // A connector is two-state: this page turns it on (found on demand) or off, never pinned.
     const connectorIdList = useToolStore(getConnectorIdentifiers, isEqual);
-    const connectorIds = useMemo(() => new Set(connectorIdList), [connectorIdList]);
+    // A CLI connector (Feishu) switches like any connected app, though no store lists it.
+    const connectorIds = useMemo(
+      () => new Set([...connectorIdList, ...CLI_CONNECTORS.map((c) => c.identifier)]),
+      [connectorIdList],
+    );
+    const connectedCliConnectors = useConnectedCliConnectors();
     const updateAgentConfigById = useAgentStore((s) => s.updateAgentConfigById);
     const installedPluginList = useToolStore(pluginSelectors.installedPluginMetaList, isEqual);
 
@@ -172,9 +179,15 @@ const AgentTool = memo<AgentToolProps>(
         : builtinToolSelectors.metaList,
       isEqual,
     );
-    const connectedIds = useToolStore(
-      (s) => getConnectedConnectorIds(s, effectiveAgentId),
-      isEqual,
+    const createdAt = useAgentStore((s) => s.agentMap?.[effectiveAgentId]?.createdAt);
+    // A user-defined MCP is left out unless this agent predates opt-in along with the MCP.
+    const storeConnectedIds = useToolStore((s) => {
+      const optIn = new Set(getOptInConnectorIds(s, effectiveAgentId, createdAt));
+      return getConnectedConnectorIds(s, effectiveAgentId).filter((id) => !optIn.has(id));
+    }, isEqual);
+    const connectedIds = useMemo(
+      () => [...storeConnectedIds, ...connectedCliConnectors.map((c) => c.identifier)],
+      [storeConnectedIds, connectedCliConnectors],
     );
     const installedBuiltinSkills = useToolStore(
       builtinToolSelectors.installedBuiltinSkills,
@@ -190,7 +203,6 @@ const AgentTool = memo<AgentToolProps>(
       ],
       isEqual,
     );
-    const createdAt = useAgentStore((s) => s.agentMap[effectiveAgentId]?.createdAt);
     const implicitSkills = getImplicitBuiltinSkillIds(createdAt, config?.chatConfig);
     const implicitToolIds = useMemo(
       () =>

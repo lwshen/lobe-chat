@@ -1,12 +1,14 @@
 import type { HeterogeneousAgentType } from '@lobechat/heterogeneous-agents';
 import { isAccountPoolRouted } from '@lobechat/heterogeneous-agents/quota';
 import type { AccountPoolUnavailableErrorData, LobeAgentAgencyConfig } from '@lobechat/types';
+import { accountPoolProviderOf } from '@lobechat/types';
 import debug from 'debug';
 
 import {
   AgentAccountPoolService,
   type PoolScheduleResult,
 } from '@/server/services/agentQuota/accountPool';
+import { getAccountPoolFeatures } from '@/server/services/agentQuota/poolFeatures';
 
 import type { DeviceAccessReason } from '../../deviceAccessPolicy';
 import type { HeteroDispatchDeps } from './types';
@@ -26,6 +28,31 @@ const POOL_CALLERS = new Set<DeviceAccessReason>([
   'first-party',
 ]);
 
+/**
+ * The agent config as this scope may run it: where account pools are closed (the flag is off,
+ * or cannot be read) a persisted `accountPoolId` is dropped, so the agent runs on its own
+ * device or target exactly as if it had never been bound.
+ */
+export const withoutClosedAccountPool = async <
+  T extends { agencyConfig?: LobeAgentAgencyConfig | null },
+>(
+  deps: Pick<HeteroDispatchDeps, 'userId' | 'workspaceId'>,
+  agentConfig: T,
+): Promise<T> => {
+  if (!agentConfig.agencyConfig?.accountPoolId) return agentConfig;
+  const features = await getAccountPoolFeatures(deps.userId, deps.workspaceId).catch((error) => {
+    // A failed read is not a closed flag: log it so degradation shows apart from a real "off".
+    console.error('[AccountPool] feature gate read failed; ignoring the pool binding', {
+      error,
+      poolId: agentConfig.agencyConfig?.accountPoolId,
+      workspaceId: deps.workspaceId,
+    });
+    return null;
+  });
+  if (features?.enabled) return agentConfig;
+  return { ...agentConfig, agencyConfig: { ...agentConfig.agencyConfig, accountPoolId: null } };
+};
+
 /** A pool schedule that found no account and device for the run. */
 export type PoolScheduleFailure = Extract<PoolScheduleResult, { ok: false }>;
 
@@ -35,8 +62,10 @@ export type PoolScheduleFailure = Extract<PoolScheduleResult, { ok: false }>;
  * not bound to a pool (or its env picks its own login, which a pool cannot
  * route), so the run keeps its device binding.
  *
- * Only Claude Code is scheduled. A failed read fails the run (`error`): a
- * pool-bound agent has no device of its own to fall back to.
+ * Claude Code and Codex are scheduled. A Codex run only goes to a device
+ * whose client checks the routed account against its single login: an older
+ * one would run on whichever account it holds. A failed read fails the run
+ * (`error`): a pool-bound agent has no device of its own to fall back to.
  */
 export const scheduleAccountPoolRun = async (
   deps: Pick<HeteroDispatchDeps, 'db' | 'userId' | 'workspaceId'>,
@@ -51,7 +80,11 @@ export const scheduleAccountPoolRun = async (
 ): Promise<PoolScheduleResult | undefined> => {
   const poolId = params.agencyConfig?.accountPoolId;
   // The request's runtime decides, not only the stored provider: same rule otherwise.
-  if (!poolId || params.heteroType !== 'claude-code' || !isAccountPoolRouted(params.agencyConfig))
+  if (
+    !poolId ||
+    !accountPoolProviderOf(params.heteroType) ||
+    !isAccountPoolRouted(params.agencyConfig)
+  )
     return;
   // A caller whose access reason is unknown is not trusted with the pool.
   if (params.shared || !params.deviceAccessReason || !POOL_CALLERS.has(params.deviceAccessReason))
@@ -112,6 +145,9 @@ export const describePoolScheduleFailure = (failure: PoolScheduleFailure): strin
     }
     case 'offline': {
       return 'No device signed in to an account with quota left in the pool is online.';
+    }
+    case 'outdated': {
+      return 'The devices signed in to the pool accounts run a LobeHub CLI or desktop app too old to route Codex accounts. Update it on those devices.';
     }
     case 'exhausted': {
       return failure.resetsAt
