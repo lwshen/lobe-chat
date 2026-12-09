@@ -3,6 +3,7 @@ import debug from 'debug';
 import { type NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+import { authorizeOIDCClientAccess } from '@/business/server/oidcClientAccess';
 import { getServerDB } from '@/database/core/db-adaptor';
 import { isAcceptanceReviewClient } from '@/libs/oidc-provider/acceptanceReview';
 import { describeReviewTarget } from '@/server/services/acceptanceReview/reviewTarget';
@@ -13,6 +14,11 @@ const log = debug('lobe-oidc:consent');
 const reviewTargetOf = async (resource: unknown) => {
   const { userId } = await getUserAuth();
   return describeReviewTarget(await getServerDB(), userId, resource);
+};
+
+const accessCodeOf = (formData: FormData) => {
+  const value = formData.get('accessCode');
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 };
 
 const WRONG_ORIGIN = {
@@ -81,9 +87,6 @@ export async function POST(request: NextRequest) {
       } else {
         log(`Handling 'consent' prompt`);
 
-        // 1. Get necessary IDs
-        const clientId = details.params.client_id as string;
-
         if (reviewTarget?.allowed === false) {
           const denied = await oidcService.getInteractionResult(uid, {
             error: 'access_denied',
@@ -96,41 +99,26 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        // 2. Find or create Grant object
-        const grant = await oidcService.findOrCreateGrants(userId!, clientId, details.grantId);
-
-        // 3. Add user-consented scopes and claims to Grant object
-        //    This information is typically in details.prompt.details
-        const missingOIDCScope = (prompt.details.missingOIDCScope as string[]) || [];
-        if (missingOIDCScope) {
-          grant.addOIDCScope(missingOIDCScope.join(' '));
-          log('Added OIDC scopes to grant: %s', missingOIDCScope.join(' '));
+        // A gated client: without access, send the user back to the consent page to enter an
+        // access code. The interaction stays open, so the client keeps waiting for the result.
+        const clientId = details.params.client_id as string;
+        const access = await authorizeOIDCClientAccess({
+          accessCode: accessCodeOf(formData),
+          clientId,
+          userId: userId!,
+        });
+        if (!access.allowed) {
+          log('Client access denied - client=%s, reason=%s', clientId, access.reason);
+          return new NextResponse(null, {
+            headers: {
+              location: `/oauth/consent/${encodeURIComponent(uid)}?accessError=${access.reason}`,
+            },
+            status: 303,
+          });
         }
-        const missingOIDCClaims = (prompt.details.missingOIDCClaims as string[]) || [];
-        if (missingOIDCClaims) {
-          grant.addOIDCClaims(missingOIDCClaims);
-          log('Added OIDC claims to grant: %s', missingOIDCClaims.join(' '));
-        }
 
-        const missingResourceScopes =
-          (prompt.details.missingResourceScopes as Record<string, string[]>) || {};
-        if (missingResourceScopes) {
-          for (const [indicator, scopes] of Object.entries(missingResourceScopes)) {
-            grant.addResourceScope(indicator, scopes.join(' '));
-            log('Added resource scopes for %s to grant: %s', indicator, scopes.join(' '));
-          }
-        }
-        // If RAR (Rich Authorization Requests) is used, it also needs to be added to grant
-        // if (prompt.details.rar) {
-        //   prompt.details.rar.forEach(detail => grant.addRar(detail));
-        // }
-
-        // 4. Save Grant object to get its jti (grantId)
-        const newGrantId = await grant.save();
-        log('Saved grant with ID: %s', newGrantId);
-
-        // 5. Prepare result containing grantId
-        result = { consent: { grantId: newGrantId } };
+        const grantId = await oidcService.grantConsentPrompt(userId!, details);
+        result = { consent: { grantId } };
 
         log('Consent result prepared with grantId');
       }

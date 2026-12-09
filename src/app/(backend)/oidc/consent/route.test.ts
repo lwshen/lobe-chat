@@ -7,12 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
 const mocks = vi.hoisted(() => ({
+  authorizeOIDCClientAccess: vi.fn(),
   latestPreviewOrigin: vi.fn(),
   getInteractionDetails: vi.fn(),
   getInteractionResult: vi.fn(),
   getUserAuth: vi.fn(),
-  findOrCreateGrants: vi.fn(),
+  grantConsentPrompt: vi.fn(),
   resolveReviewAccess: vi.fn(),
+}));
+
+vi.mock('@/business/server/oidcClientAccess', () => ({
+  authorizeOIDCClientAccess: mocks.authorizeOIDCClientAccess,
 }));
 
 vi.mock('@/database/core/db-adaptor', () => ({ getServerDB: vi.fn(async () => ({})) }));
@@ -31,7 +36,7 @@ vi.mock('@lobechat/utils/server', () => ({ getUserAuth: mocks.getUserAuth }));
 vi.mock('@/server/services/oidc', () => ({
   OIDCService: {
     initialize: vi.fn(async () => ({
-      findOrCreateGrants: mocks.findOrCreateGrants,
+      grantConsentPrompt: mocks.grantConsentPrompt,
       getInteractionDetails: mocks.getInteractionDetails,
       getInteractionResult: mocks.getInteractionResult,
     })),
@@ -52,6 +57,7 @@ describe('POST /oidc/consent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getUserAuth.mockResolvedValue({ userId: 'user-1' });
+    mocks.authorizeOIDCClientAccess.mockResolvedValue({ allowed: true });
     mocks.getInteractionDetails.mockResolvedValue({
       params: { client_id: 'lobehub-desktop' },
       prompt: { details: {}, name: 'login' },
@@ -80,6 +86,53 @@ describe('POST /oidc/consent', () => {
     expect(mocks.getInteractionResult).not.toHaveBeenCalled();
   });
 
+  describe('gated client', () => {
+    beforeEach(() => {
+      mocks.getInteractionDetails.mockResolvedValue({
+        params: { client_id: 'gated-client' },
+        prompt: { details: {}, name: 'consent' },
+      });
+      mocks.grantConsentPrompt.mockResolvedValue('grant-1');
+    });
+
+    it('sends a user without access back to the consent page with the reason', async () => {
+      mocks.authorizeOIDCClientAccess.mockResolvedValue({ allowed: false, reason: 'codeInvalid' });
+
+      const response = await POST(
+        createRequest({ accessCode: ' BAD1 ', consent: 'accept', uid: 'uid-1' }),
+      );
+
+      expect(mocks.authorizeOIDCClientAccess).toHaveBeenCalledWith({
+        accessCode: 'BAD1',
+        clientId: 'gated-client',
+        userId: 'user-1',
+      });
+      expect(response.status).toBe(303);
+      expect(response.headers.get('location')).toBe('/oauth/consent/uid-1?accessError=codeInvalid');
+      expect(mocks.grantConsentPrompt).not.toHaveBeenCalled();
+      expect(mocks.getInteractionResult).not.toHaveBeenCalled();
+    });
+
+    it('issues the grant once access is allowed', async () => {
+      await POST(createRequest({ consent: 'accept', uid: 'uid-1' }));
+
+      expect(mocks.authorizeOIDCClientAccess).toHaveBeenCalledWith({
+        accessCode: undefined,
+        clientId: 'gated-client',
+        userId: 'user-1',
+      });
+      expect(mocks.getInteractionResult).toHaveBeenCalledWith('uid-1', {
+        consent: { grantId: 'grant-1' },
+      });
+    });
+
+    it('does not check access when the user denies', async () => {
+      await POST(createRequest({ consent: 'deny', uid: 'uid-1' }));
+
+      expect(mocks.authorizeOIDCClientAccess).not.toHaveBeenCalled();
+    });
+  });
+
   describe('acceptance review client', () => {
     const RESOURCE = 'urn:lobehub:acceptance:7f0c9a7e-0000-4000-8000-000000000001';
 
@@ -91,12 +144,7 @@ describe('POST /oidc/consent', () => {
           name: 'consent',
         },
       });
-      mocks.findOrCreateGrants.mockResolvedValue({
-        addOIDCClaims: vi.fn(),
-        addOIDCScope: vi.fn(),
-        addResourceScope: vi.fn(),
-        save: vi.fn(async () => 'grant-1'),
-      });
+      mocks.grantConsentPrompt.mockResolvedValue('grant-1');
     });
 
     it('denies the grant when the reviewer cannot read the acceptance', async () => {
@@ -108,7 +156,7 @@ describe('POST /oidc/consent', () => {
         error: 'access_denied',
         error_description: 'No access to this acceptance',
       });
-      expect(mocks.findOrCreateGrants).not.toHaveBeenCalled();
+      expect(mocks.grantConsentPrompt).not.toHaveBeenCalled();
     });
 
     it('tells the toolbar it was opened away from the preview origin', async () => {
@@ -130,7 +178,7 @@ describe('POST /oidc/consent', () => {
           error_description: 'Open this acceptance from its preview address',
         });
       }
-      expect(mocks.findOrCreateGrants).not.toHaveBeenCalled();
+      expect(mocks.grantConsentPrompt).not.toHaveBeenCalled();
     });
 
     it('grants a reviewer who can read the acceptance', async () => {
