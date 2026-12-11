@@ -5,9 +5,9 @@ export default {
   'directMention.progress.usingTool': 'Using {{name}}…',
   'directMention.progress.viewFullRecord': 'View full record',
   'heteroAgent.executionTarget.wakeNoDeviceTime':
-    'No cloud device time left. Upgrade your plan or add balance to wake this device.',
+    'No cloud machine runtime left. Upgrade your plan or add balance to wake this machine.',
   'heteroAgent.executionTarget.wakeRunningLimit':
-    'Your plan runs no more cloud devices at once. Let another device pause first.',
+    'Your plan runs no more cloud machines at once. Let another machine sleep first.',
   'sharePage.app.linkCopied': 'Link copied',
   'heteroAgent.antigravityQuota.title': 'Antigravity quota',
   'heteroAgent.antigravityQuota.tooltip': 'View Antigravity model quotas',
@@ -1496,7 +1496,6 @@ export default {
   'minimap.previousMessage': 'Previous message',
   'minimap.senderAssistant': 'Agent',
   'minimap.senderUser': 'You',
-  'modelSelector.model': 'Model',
   'privateAgentLink.desc':
     "This is your private agent, so other members can't open the link. Publish it to the workspace to share it.",
   'privateAgentLink.title': 'Link copied, but only you can open it',
@@ -1578,6 +1577,8 @@ export default {
     'After signing in again or refreshing credentials, retry your message. You can also re-detect in System tools.',
   'cliAuthGuide.cloudAfterUpdate':
     'Claude Code rejected the cloud credential. Generate a new token with `claude setup-token`, update it in the agent profile, then retry your message.',
+  'cliAuthGuide.cloudAfterUpdateOther':
+    '{{name}} rejected the cloud credential. Update it in the agent profile, then retry your message.',
   'cliAuthGuide.desc':
     '{{name}} could not continue because its sign-in session expired or the credentials are invalid.',
   'cliAuthGuide.errorDetails': 'Error details',
