@@ -41,6 +41,7 @@ import { checkDenyToolPermissionsSupport } from '../shareHeteroGate';
 import { forDeviceRuntime } from './codexCollaboration';
 import { recordHeteroDeviceRoute } from './deviceRoute';
 import type { PreparedHeteroRun } from './prepare';
+import { resolveTopicRunAccount } from './runAccount';
 import { scheduleTimedOutDispatchConfirmation } from './timeoutConfirmation';
 import type { HeteroDispatchDeps, HeteroDispatchInput, HeteroRun } from './types';
 import { failHeteroDispatch, settleInOrder } from './utils';
@@ -427,16 +428,30 @@ export const dispatchToCliDevice = async (
   const [runCredential, credentialTicket] = authorizationError
     ? []
     : await Promise.all([
-        traceHeteroStage('device run_credential', () =>
-          resolveDeviceAgentRunCredential({
+        traceHeteroStage('device run_credential', async () => {
+          const scope = {
+            userId: deps.userId,
+            ...(dispatchWorkspaceId ? { workspaceId: dispatchWorkspaceId } : {}),
+          };
+          const accountId = await resolveTopicRunAccount({
+            request: {
+              ...scope,
+              agentId: resolvedAgentId,
+              agentType: deviceHeteroParams.agentType,
+              deviceId: dispatchDeviceId,
+            },
+            topicId,
+            topicModel: deps.topicModel,
+          });
+          return resolveDeviceAgentRunCredential({
+            ...scope,
+            ...(accountId ? { accountId } : {}),
             agentId: resolvedAgentId,
             agentType: deviceHeteroParams.agentType,
             deviceId: dispatchDeviceId,
             operationId,
-            userId: deps.userId,
-            ...(dispatchWorkspaceId ? { workspaceId: dispatchWorkspaceId } : {}),
-          }),
-        ),
+          });
+        }),
         traceHeteroStage('device credential_ticket', () =>
           issueRunCredentialTicket(deps.db, {
             deviceId: dispatchDeviceId,
@@ -688,7 +703,11 @@ export const dispatchToWakingCliDevice = async (
     target: heteroPlan.target,
   };
 
-  if (!(await traceHeteroStage('wake_device', () => wakeManagedDevice(deps.userId, device)))) {
+  if (
+    !(await traceHeteroStage('wake_device', () =>
+      wakeManagedDevice(deps.userId, device, { source: 'hetero_dispatch' }),
+    ))
+  ) {
     log(
       'execAgent: wake refused for managed device %s, dispatching op=%s now',
       heteroPlan.deviceId,
@@ -703,6 +722,7 @@ export const dispatchToWakingCliDevice = async (
     try {
       const online = await waitForManagedDeviceOnline(deps.userId, device, {
         shouldStop: isStopped,
+        source: 'hetero_dispatch',
       });
       if (await isStopped()) {
         log(

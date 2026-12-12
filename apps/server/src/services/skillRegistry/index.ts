@@ -9,6 +9,7 @@ import pMap from 'p-map';
 
 import {
   AgentSkillRegistryModel,
+  type OwnedSkillWithAgent,
   type RegistrySkill,
   type SkillPackage,
   type SkillVersionSummary,
@@ -213,6 +214,9 @@ export class SkillRegistryService {
     return this.model.listOwned(agentId);
   };
 
+  /** Every agent-owned skill the caller can see, across the agents they can read. */
+  listAllAgentSkills = async (): Promise<OwnedSkillWithAgent[]> => this.model.listAllOwned();
+
   getAgentSkill = async (
     agentId: string,
     target: { id?: string; name?: string },
@@ -362,6 +366,13 @@ export class SkillRegistryService {
       throw new SkillRegistryError(
         'INVALID',
         'Nothing to update: pass body, description or files.',
+      );
+    // A write from a conversation must say why the version exists: the history
+    // is where the next run learns what changed and why.
+    if (params.origin?.kind === 'agent' && !params.note?.trim())
+      throw new SkillRegistryError(
+        'INVALID',
+        'A skill update needs a note: one line on why this version exists.',
       );
 
     const upserts = params.files?.upsert ?? [];
