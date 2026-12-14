@@ -476,14 +476,15 @@ export default {
   'identity.more': 'More actions',
   'identity.noAgent': 'Select an agent to see the addresses it owns.',
   'identity.prefix.required': 'Mailbox prefix',
-  'identity.prefix.requiredHint': 'Letters, numbers, dot, underscore and dash.',
+  'identity.prefix.requiredHint':
+    'Letters, numbers, dot, underscore and dash. A released address can be reopened with the same prefix for 30 days.',
   'identity.provision': 'Open',
   'identity.provision.failed': 'Could not open the address: {{reason}}',
   'identity.provision.success': 'Opened {{identifier}}',
   'identity.release': 'Release',
   'identity.release.confirm': 'Release',
   'identity.release.content':
-    '“{{identifier}}” will stop receiving new messages. This cannot be undone.',
+    '“{{identifier}}” will stop receiving new messages. You can reopen it with the same prefix for 30 days; after that the address is gone for good.',
   'identity.release.failed': 'Could not release the address',
   'identity.release.success': 'Address released',
   'identity.release.title': 'Release this address?',
@@ -1137,6 +1138,12 @@ export default {
   'devices.managed.status.sleepingHint': 'Sleeping · wakes when an agent needs it',
   'devices.managed.status.starting': 'Starting',
   'devices.managed.status.stopping': 'Going to sleep',
+  'devices.privateBlock.fixedDesc':
+    "{{agent}} runs on one environment shared by every member. “{{device}}” is private, so other members' runs would fail on it.",
+  'devices.privateBlock.letMembersChoose': 'Let members choose',
+  'devices.privateBlock.publicAgentDesc':
+    'Other members use {{agent}} too. “{{device}}” is private, so their runs would fail on it.',
+  'devices.privateBlock.title': "{{agent}} can't use this private device",
   'devices.remove.confirm': 'Remove this device?',
   'devices.remove.confirmDesc':
     'This disconnects the device from your account. It does not sign the device out, and it can re-register on next connect.',
@@ -1540,6 +1547,15 @@ export default {
   'settingAgent.slug.placeholder': 'url-identifier',
   'settingAgent.slug.openWith': 'Open it directly with /agent/{{slug}}',
   'settingAgent.slug.tooltip': 'The agent’s url identifier — open it with /agent/<slug>',
+  'settingAgent.profile.activity.title': 'Token activity',
+  'settingAgent.profile.activity.tooltip': '{{count}} tokens on {{date}}',
+  'settingAgent.profile.activity.total': '{{count}} tokens in the past year',
+  'settingAgent.profile.edit': 'Edit profile',
+  'settingAgent.profile.noDescription': 'No description yet',
+  'settingAgent.profile.stats.avgDuration': 'Avg. task time',
+  'settingAgent.profile.stats.avgTokens': 'Avg. tokens per task',
+  'settingAgent.profile.stats.deliveredTasks': 'Tasks delivered',
+  'settingAgent.profile.stats.totalTokens': 'Total tokens',
   'settingAgent.prompt.desc':
     'Defines who this agent is, what it is responsible for, and how it works and responds. It serves as a core instruction in every conversation.',
   'settingAgent.prompt.editorPlaceholder':
@@ -1667,8 +1683,6 @@ export default {
   'settingAgent.envPage.modes.device.title': 'My devices',
   'settingAgent.envPage.modes.device.desc':
     'Runs on your own computer. Pauses when offline or asleep.',
-  'settingAgent.envPage.modes.none.title': 'Chat only',
-  'settingAgent.envPage.modes.none.desc': 'Text conversation only. No file access or commands.',
   'settingAgent.envPage.cloud.listTitle': 'Select a cloud machine',
   'settingAgent.envPage.cloud.manageAction': 'Manage cloud machines',
   'settingAgent.envPage.cloud.createAction': 'Create cloud machine',
@@ -1732,6 +1746,7 @@ export default {
   'settingAgent.skills.source.builtin': 'Built-in',
   'settingAgent.skills.source.community': 'Marketplace',
   'settingAgent.skills.source.custom': 'Custom',
+  'settingAgent.skills.source.github': 'GitHub',
   'settingAgent.devicePolicy.noPublicDevice': 'No public devices',
   'settingAgent.devicePolicy.privateDeviceFixed':
     'A fixed environment can only use public workspace devices',
@@ -1750,8 +1765,8 @@ export default {
   'settingAgent.device.sandbox.free': 'Free for now',
   'settingAgent.device.local.title': 'This computer',
   'settingAgent.device.local.desc': 'Uses the files and tools on this computer.',
-  'settingAgent.device.none.title': 'No device',
-  'settingAgent.device.none.desc': 'Chat only: no files, no commands.',
+  'settingAgent.device.auto.title': 'Auto',
+  'settingAgent.device.auto.desc': 'Uses your online device, or the cloud sandbox when none is.',
   'settingAgent.device.preboundDesc':
     'The new agent will run its files and commands on this device.',
   'settingAgent.modelPolicy.fixedTip':
@@ -2078,6 +2093,10 @@ export default {
   'settingOpening.openingQuestions.repeat': 'Question already exists',
   'settingOpening.openingQuestions.title': 'Opening questions',
   'settingOpening.title': 'Opening settings',
+  'settingOpening.workingStatusText.desc':
+    'Shown in place of "Working" while this agent replies, e.g. on a channel\'s typing line. Leave empty for the default',
+  'settingOpening.workingStatusText.placeholder': 'Working',
+  'settingOpening.workingStatusText.title': 'Working status',
   'settingPlugin.title': 'Tool list',
   'settingGraphRuntime.enabled.desc':
     'Route this agent through the graph runtime using the snapshot stored below.',

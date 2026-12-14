@@ -578,7 +578,7 @@ describe('discoverTools — device routing', () => {
     expect(result.executionPlan).toEqual({ deviceId: 'dev-1', kind: 'device', target: 'device' });
   });
 
-  it('keeps an unset target on no device when no own device is online', async () => {
+  it('falls an unset target back to auto when no own device is online', async () => {
     deviceGatewayState.isConfigured = true;
     vi.mocked(getScopedOnlineDevices).mockResolvedValue([
       { deviceId: 'dev-old', online: false, scope: 'personal' },
@@ -586,7 +586,11 @@ describe('discoverTools — device routing', () => {
 
     const result = await run({ agentConfig: { agencyConfig: {} }, canUseDevice: true }).promise;
 
-    expect(result.executionPlan).toEqual({ kind: 'none', target: 'none' });
+    expect(result.executionPlan).toEqual({
+      kind: 'device-unrouted',
+      reason: 'no-online-device',
+      target: 'auto',
+    });
   });
 
   it('lists every online device in the RemoteDevice systemRole when none is routed', async () => {
@@ -725,6 +729,23 @@ describe('discoverTools — group orchestration', () => {
 
     expect(lastEngineOptions().isGroupSupervisor).toBe(expected);
     expect(result.operationAgentGroup?.currentAgentId).toBe('agent-1');
+  });
+
+  it.each([
+    { expected: true, extra: {}, name: 'a resumed supervisor run without the role claim' },
+    {
+      expected: false,
+      extra: { orchestrationRole: 'member' as const },
+      name: 'an explicit member run',
+    },
+    { expected: false, extra: { isSubAgent: true }, name: 'a sub-agent spawned as the supervisor' },
+    { expected: false, extra: { isolationThread: true }, name: 'an isolation-thread guest run' },
+  ])('decides $name from the roster', async ({ expected, extra }) => {
+    chatGroupState.roster = [{ agentId: 'agent-1', role: 'supervisor', title: 'Me' }];
+
+    await run({ appContext: { groupId: 'group-1', ...extra } }).promise;
+
+    expect(lastEngineOptions().isGroupSupervisor).toBe(expected);
   });
 });
 
