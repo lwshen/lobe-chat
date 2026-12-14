@@ -6,7 +6,11 @@ import type {
   ConversationContext,
   HeterogeneousProviderConfig,
 } from '@lobechat/types';
-import { applyTopicModelToHeterogeneousProvider, resolveAgentAgencyConfig } from '@lobechat/types';
+import {
+  applicableAgentDeviceOverride,
+  applyTopicModelToHeterogeneousProvider,
+  resolveAgentAgencyConfig,
+} from '@lobechat/types';
 import { toast } from '@lobehub/ui';
 import { t } from 'i18next';
 
@@ -101,12 +105,11 @@ export const getEffectiveAgencyConfig = (agentId: string, topic?: ChatTopic | nu
   });
   const usesWorkspaceMemberSelection =
     !!agent?.workspaceId && agent.visibility !== 'private' && !canManage;
-  // Every workspace caller's override matters — a manager's / private owner's
-  // `local` pick also lives in `agentDeviceOverrides` (the shared row must
-  // never reference a personal device); `resolveAgentAgencyConfig` decides how
-  // it applies per role.
   const deviceOverride = agent?.workspaceId
-    ? getUserStoreState().workspaceUserPreference.agentDeviceOverrides?.[agentId]
+    ? applicableAgentDeviceOverride(
+        getUserStoreState().workspaceUserPreference.agentDeviceOverrides?.[agentId],
+        { ...agent, selectionPolicy: sharedAgencyConfig?.executionTargetSelectionPolicy },
+      )
     : undefined;
 
   const { agencyConfig, workspaceScoped } = applyTopicDeviceBinding(
