@@ -1024,7 +1024,42 @@ export default {
   'devices.empty.title': 'Connect your first device',
   'devices.errors.boundToFixedAgent':
     "This device is set as the fixed run device for one or more workspace agents. Change those agents' run device settings first.",
+  'devices.execGrants.add': 'Grant access',
+  'devices.execGrants.desc':
+    'The enroller, workspace owners and admins can always run commands on this device. Any other member needs a grant, whether they run commands themselves or through their agents.',
+  'devices.execGrants.empty': 'No member has been granted access yet.',
+  'devices.execGrants.error': 'Could not load grants.',
+  'devices.execGrants.expiresAt': 'Expires {{time}}',
+  'devices.execGrants.grantedBy': 'Granted by {{name}}',
+  'devices.execGrants.lastUsed': 'Last used {{time}}',
+  'devices.execGrants.loading': 'Loading…',
+  'devices.execGrants.modal.desc':
+    'The member can run commands on this machine with the privileges of the account it runs under, from the CLI or through their agents.',
+  'devices.execGrants.modal.duration': 'Expires',
+  'devices.execGrants.modal.durations.day1': 'In 1 day',
+  'devices.execGrants.modal.durations.day30': 'In 30 days',
+  'devices.execGrants.modal.durations.day7': 'In 7 days',
+  'devices.execGrants.modal.durations.hour1': 'In 1 hour',
+  'devices.execGrants.modal.durations.never': 'Until revoked',
+  'devices.execGrants.modal.member': 'Member',
+  'devices.execGrants.modal.memberPlaceholder': 'Choose a member',
+  'devices.execGrants.modal.noMembers': 'Every member who can be granted access already has it.',
+  'devices.execGrants.modal.note': 'Note',
+  'devices.execGrants.modal.notePlaceholder': 'Why they need it, e.g. deploying staging this week',
+  'devices.execGrants.modal.submit': 'Grant',
+  'devices.execGrants.modal.title': 'Grant command access',
+  'devices.execGrants.neverUsed': 'Not used yet',
+  'devices.execGrants.noExpiry': 'No expiry',
+  'devices.execGrants.revoke': 'Revoke',
+  'devices.execGrants.revokeConfirmDesc':
+    '{{name}} can no longer run commands on this device. Commands already running are not stopped.',
+  'devices.execGrants.revokeConfirmTitle': "Revoke {{name}}'s command access?",
+  'devices.execGrants.title': 'Command access',
   'devices.fallbackBadge': 'Unstable identity',
+  'devices.fixedAgents.desc':
+    'These workspace agents use this device as their fixed run device. Change their run device first.',
+  'devices.fixedAgents.hidden_one': '1 more agent you don’t have access to',
+  'devices.fixedAgents.hidden_other': '{{count}} more agents you don’t have access to',
   'devices.fallbackTooltip':
     "This device couldn't be identified by its machine ID, so reinstalling the app may create a duplicate entry.",
   'devices.health.cpu': 'CPU',
@@ -1122,6 +1157,7 @@ export default {
   'devices.privateBlock.publicAgentDesc':
     'Other members use {{agent}} too. “{{device}}” is private, so their runs would fail on it.',
   'devices.privateBlock.title': "{{agent}} can't use this private device",
+  'devices.remove.blockedTitle': 'This device can’t be removed yet',
   'devices.remove.confirm': 'Remove this device?',
   'devices.remove.confirmDesc':
     'This disconnects the device from your account. It does not sign the device out, and it can re-register on next connect.',
@@ -1197,6 +1233,7 @@ export default {
   'devices.title': 'My devices',
   'devices.summary_one': '{{count}} device',
   'devices.summary_other': '{{count}} devices',
+  'devices.visibility.makePrivateBlockedTitle': 'This device can’t be made private yet',
   'devices.visibility.publish': 'Publish to workspace',
   'devices.visibility.publishConfirmTitle': 'Publish this device to the workspace?',
   'devices.visibilityTabs.private': 'Private',
@@ -2515,7 +2552,7 @@ When I am ___, I need ___
   'systemAgent.userMemoryEmbedding.title': 'Memory embedding',
   'systemAgent.memoryAnalysisAgentConfig.label': 'Model',
   'systemAgent.memoryAnalysisAgentConfig.modelDesc':
-    'Model used to decide whether conversations contain memory and extract identities, preferences, contexts, activities, and experiences.',
+    'Model used to decide whether conversations contain memory and extract identities, preferences, contexts, and activities.',
   'systemAgent.memoryAnalysisAgentConfig.title': 'Memory analysis',
   'systemAgent.userMemoryPersonaWriter.label': 'Model',
   'systemAgent.userMemoryPersonaWriter.modelDesc':
@@ -4841,9 +4878,9 @@ When I am ___, I need ___
     'Create and manage persistent documents within conversation topics. Save notes, reports, articles, and markdown content that stays accessible across sessions.',
   'tools.builtins.lobe-notebook.title': 'Notebook',
   'tools.builtins.lobe-user-memory.description':
-    'Remember user preferences, activities, and experiences across conversations',
+    'Remember user preferences and activities across conversations',
   'tools.builtins.lobe-user-memory.readme':
-    'Build a personalized knowledge base about you. Remember preferences, track activities and experiences, store identity information, and recall relevant context in future conversations.',
+    'Build a personalized knowledge base about you. Remember preferences, track activities, store identity information, and recall relevant context in future conversations.',
   'tools.builtins.lobe-user-memory.title': 'Memory',
   // ===== Additional Builtin Tools =====
   'tools.builtins.lobe-activator.description': 'Discover and activate tools and skills',
