@@ -107,7 +107,10 @@ describe('lh market mcp owner management commands', () => {
     });
 
     it('supports legacy --output json envelope and --json field projection', async () => {
-      mockPersonalClient.market.mcp.listOwnPlugins.query.mockResolvedValue(ownedResponse);
+      mockPersonalClient.market.mcp.listOwnPlugins.query.mockResolvedValue({
+        ...ownedResponse,
+        supportsPublishing: true,
+      });
 
       await run('market', 'mcp', 'mine', '--output', 'json');
       expect(consoleSpy).toHaveBeenLastCalledWith(JSON.stringify(ownedResponse, null, 2));
@@ -178,6 +181,9 @@ describe('lh market mcp owner management commands', () => {
       expect(errorSpy).toHaveBeenCalledWith('Claim failed: GitHub account not connected');
       expect(consoleErrSpy).toHaveBeenCalledWith(
         expect.stringContaining('lh market github connect'),
+      );
+      expect(consoleErrSpy).toHaveBeenCalledWith(
+        expect.stringContaining('lh market github connect --private-repos'),
       );
     });
   });

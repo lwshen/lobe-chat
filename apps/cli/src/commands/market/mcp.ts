@@ -5,6 +5,7 @@ import { getPersonalTrpcClient } from '../../api/client';
 import { CLI_PRIMARY_BIN } from '../../constants/identity';
 import { confirm, printTable, truncate } from '../../utils/format';
 import { log } from '../../utils/logger';
+import { GITHUB_PRIVATE_REPO_HINT } from './github';
 import {
   addMarketOutputOptions,
   emitMarketDataListJson,
@@ -12,6 +13,7 @@ import {
   isMarketJsonOutput,
   type MarketOutputOptions,
 } from './output';
+import { type MarketPublishDeps, registerMarketMcpPublishCommands } from './publish';
 
 interface ClaimOptions extends MarketOutputOptions {
   repo?: string;
@@ -35,8 +37,10 @@ const validateHttpUrl = (value: string, flagName: string): string => {
   return trimmed;
 };
 
-export function registerMarketMcpCommand(market: Command): void {
+export function registerMarketMcpCommand(market: Command, deps?: MarketPublishDeps): void {
   const mcp = market.command('mcp').description('Manage your owned MCP plugins in LobeHub Market');
+
+  registerMarketMcpPublishCommands(mcp, deps);
 
   // ── list ──────────────────────────────────────────────
 
@@ -45,7 +49,9 @@ export function registerMarketMcpCommand(market: Command): void {
   ).action(async (options: MarketOutputOptions) => {
     try {
       const client = await getPersonalTrpcClient();
-      const result = await client.market.mcp.listOwnPlugins.query();
+      // Keep the legacy list envelope independent of server capabilities.
+      const { supportsPublishing: _supportsPublishing, ...result } =
+        await client.market.mcp.listOwnPlugins.query();
 
       if (isMarketJsonOutput(options)) {
         emitMarketDataListJson(result, options);
@@ -54,7 +60,7 @@ export function registerMarketMcpCommand(market: Command): void {
 
       if (result.data.length === 0) {
         console.log(
-          `No MCP plugins found. Use \`${CLI_PRIMARY_BIN} market mcp claim <identifier>\` to claim an existing listing.`,
+          `No MCP plugins found. Use \`${CLI_PRIMARY_BIN} market mcp init\` + \`${CLI_PRIMARY_BIN} market mcp publish\` to list a new plugin, or \`${CLI_PRIMARY_BIN} market mcp claim <identifier>\` to claim an existing listing.`,
         );
         return;
       }
@@ -122,9 +128,10 @@ export function registerMarketMcpCommand(market: Command): void {
       console.error(
         '\nMake sure:\n' +
           '  1. The plugin exists in LobeHub Market\n' +
-          `  2. Your GitHub account is connected (${CLI_PRIMARY_BIN} market github connect)\n` +
+          `  2. Your GitHub account is connected (${CLI_PRIMARY_BIN} market github connect; use --force to switch accounts)\n` +
           "  3. You own, or have push access to, the plugin's GitHub repository\n" +
-          '  4. If that repository was deleted or moved, pass the new one with --repo <gitUrl>',
+          '  4. If that repository was deleted or moved, pass the new one with --repo <gitUrl>\n' +
+          `\n${GITHUB_PRIVATE_REPO_HINT}`,
       );
       process.exit(1);
     }

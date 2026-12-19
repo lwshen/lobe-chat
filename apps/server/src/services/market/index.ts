@@ -1,13 +1,14 @@
 import { type LobeToolManifest } from '@lobechat/context-engine';
 import { CacheRevalidate, CacheTag } from '@lobechat/types';
+import { GITHUB_PUBLISHER_PROVIDER_ID } from '@lobechat/types/discover/mcpPublish';
 import {
   type MarketSDK,
   type OrgRef,
   orgRefToPathSegment,
+  type PublishPluginParams,
   type RunBuildInToolsContext,
 } from '@lobehub/market-sdk';
 import debug from 'debug';
-import { type NextRequest } from 'next/server';
 import pMap from 'p-map';
 
 import { type TrustedClientUserInfo } from '@/libs/trusted-client';
@@ -18,6 +19,7 @@ import {
   type SandboxStorageClient,
 } from '@/server/services/sandbox/storageFiles';
 import { getToolAccessDeniedError } from '@/server/services/toolExecution/errorClassification';
+import type { RouteRequest } from '@/server/utils/routeRequest';
 
 import { getMarketPublicBaseUrl, getMarketServerBaseUrl } from './baseUrl';
 import {
@@ -57,7 +59,7 @@ const LOBEHUB_SKILL_PROVIDER_LABELS: Record<string, string> = {
 /**
  * Extract access token from Authorization header
  */
-export function extractAccessToken(req: NextRequest): string | undefined {
+export function extractAccessToken(req: RouteRequest): string | undefined {
   const authHeader = req.headers.get('authorization');
   if (authHeader?.startsWith('Bearer ')) {
     return authHeader.slice(7);
@@ -217,7 +219,7 @@ export class MarketService {
    * Create MarketService from Next.js request (server-side only)
    * Extracts accessToken from Authorization header and trustedClientToken from session
    */
-  static async createFromRequest(req: NextRequest): Promise<MarketService> {
+  static async createFromRequest(req: RouteRequest): Promise<MarketService> {
     const accessToken = extractAccessToken(req);
     const trustedClientToken = await getTrustedClientTokenForSession();
 
@@ -559,6 +561,27 @@ export class MarketService {
   }
 
   /**
+   * Publish an owner-declared MCP plugin and start repository enrichment
+   */
+  async publishPlugin(params: PublishPluginParams) {
+    log('publishPlugin: %s@%s (%s)', params.identifier, params.version, params.gitUrl);
+
+    return this.market.userPublish.publishPlugin(params);
+  }
+
+  /**
+   * Publish a new version or merge metadata updates into an owned MCP plugin
+   */
+  async publishPluginVersion(
+    identifier: string,
+    data: Parameters<MarketSDK['userPublish']['publishPluginVersion']>[1],
+  ) {
+    log('publishPluginVersion: %s@%s', identifier, data.version);
+
+    return this.market.userPublish.publishPluginVersion(identifier, data);
+  }
+
+  /**
    * Update the listing status of an owned MCP plugin (publish / unpublish)
    */
   async updatePluginStatus(identifier: string, status: 'published' | 'unpublished') {
@@ -577,30 +600,41 @@ export class MarketService {
   }
 
   /**
-   * Start GitHub OAuth connection flow for Market publisher verification
+   * Start isolated GitHub OAuth connection flow for Market publisher verification
    */
-  async authorizeGithubConnect() {
-    log('authorizeGithubConnect');
+  async authorizeGithubConnect(params?: Parameters<MarketSDK['connect']['authorize']>[1]) {
+    log('authorizeGithubConnect: %O', params);
 
-    return this.market.connect.authorize('github');
+    return params
+      ? this.market.connect.authorize(GITHUB_PUBLISHER_PROVIDER_ID, params)
+      : this.market.connect.authorize(GITHUB_PUBLISHER_PROVIDER_ID);
   }
 
   /**
-   * Check GitHub OAuth connection status for the authenticated user
+   * Check isolated GitHub publisher OAuth connection token health for the authenticated user
+   */
+  async getGithubConnectHealth() {
+    log('getGithubConnectHealth');
+
+    return this.market.connect.getHealth(GITHUB_PUBLISHER_PROVIDER_ID);
+  }
+
+  /**
+   * Check isolated GitHub publisher OAuth connection status for the authenticated user
    */
   async getGithubConnectStatus() {
     log('getGithubConnectStatus');
 
-    return this.market.connect.getStatus('github');
+    return this.market.connect.getStatus(GITHUB_PUBLISHER_PROVIDER_ID);
   }
 
   /**
-   * Revoke GitHub OAuth connection for the authenticated user
+   * Revoke isolated GitHub publisher OAuth connection for the authenticated user
    */
   async revokeGithubConnect() {
     log('revokeGithubConnect');
 
-    return this.market.connect.revoke('github');
+    return this.market.connect.revoke(GITHUB_PUBLISHER_PROVIDER_ID);
   }
 
   // ============================== Agent Methods ==============================
